@@ -1,0 +1,43 @@
+{% load dq %}{# Ship / reassign / deliver for one order. Params: order, partners (active delivery partners) #}
+{% if order.status == "PLACED" %}
+  {% if partners %}
+    <form method="post" action="{% url 'panel:order_status' order.pk %}" class="d-grid gap-1">{% csrf_token %}
+      <input type="hidden" name="status" value="SHIPPED">
+      <select name="partner" class="form-select form-select-sm" required aria-label="Delivery partner for order #{{ order.pk }}">
+        <option value="">Choose delivery partner…</option>
+        {% for p in partners %}<option value="{{ p.pk }}">{{ p.display_name }} · {{ p.on_the_way }} on the way</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm btn-brand"><i class="bi bi-truck"></i> Mark as shipped</button>
+    </form>
+  {% else %}
+    <div class="small text-muted"><i class="bi bi-exclamation-circle"></i> No active delivery partners.
+      <a href="{% url 'panel:partner_list' %}">Add one</a> to ship orders.</div>
+  {% endif %}
+{% elif order.status == "SHIPPED" %}
+  <div class="small mb-1"><i class="bi bi-person-badge"></i> With
+    {% if order.delivery_partner %}<a href="{% url 'panel:partner_detail' order.delivery_partner_id %}">{{ order.delivery_partner.display_name }}</a>
+    {% if not order.delivery_partner.is_active %}<span class="badge text-bg-danger">inactive</span>{% endif %}{% else %}<span class="text-muted">no partner</span>{% endif %}
+    · since {{ order.shipped_at|date:"d M, H:i"|default:"—" }}</div>
+  {% if partners %}
+    <form method="post" action="{% url 'panel:order_reassign' order.pk %}" class="d-flex gap-1 mb-1">{% csrf_token %}
+      <select name="partner" class="form-select form-select-sm" required aria-label="Give order #{{ order.pk }} to another partner">
+        <option value="">Give to another partner…</option>
+        {% for p in partners %}{% if p.pk != order.delivery_partner_id %}<option value="{{ p.pk }}">{{ p.display_name }} · {{ p.on_the_way }} on the way</option>{% endif %}{% endfor %}
+      </select>
+      <button class="btn btn-sm btn-outline-primary text-nowrap">Reassign</button>
+    </form>
+  {% endif %}
+  <form method="post" action="{% url 'panel:order_status' order.pk %}"
+        onsubmit="return confirm('Mark order #{{ order.pk }} delivered yourself? There will be no delivery photo. Normally the delivery partner does this.');">{% csrf_token %}
+    <input type="hidden" name="status" value="DELIVERED">
+    <button class="btn btn-sm btn-link text-secondary p-0">Mark delivered without a photo</button>
+  </form>
+{% elif order.status == "DELIVERED" %}
+  <div class="small"><i class="bi bi-check-circle-fill text-success"></i> Delivered {{ order.delivered_at|date:"d M Y, H:i"|default:"" }}
+    {% if order.delivery_partner %}by {{ order.delivery_partner.display_name }}{% endif %}</div>
+  {% if order.delivery_photo %}
+    <a href="{% url 'orders:delivery_photo' order.pk %}" target="_blank" rel="noopener" class="d-inline-block mt-1">
+      <img src="{% url 'orders:delivery_photo' order.pk %}" alt="Delivery photo for order #{{ order.pk }}" class="rounded border delivery-thumb"></a>
+  {% else %}<div class="small text-muted">No delivery photo.</div>{% endif %}
+  {% if order.delivery_note %}<div class="small text-muted">“{{ order.delivery_note }}”</div>{% endif %}
+{% endif %}

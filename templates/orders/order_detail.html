@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}Order #{{ order.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'orders:mine' %}" class="small"><i class="bi bi-arrow-left"></i> My orders</a>
+<div class="row g-4 mt-1">
+  <div class="col-lg-8">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <h1 class="h4 mb-1">Order #{{ order.pk }}</h1>
+          <div class="text-muted small">Placed {{ order.created_at|date:"d M Y, H:i" }} · {{ order.get_source_display }}</div>
+        </div>
+        <span class="badge fs-6 text-bg-{{ order.status|status_color }}">{{ order.get_status_display }}</span>
+      </div>
+      <hr>
+      {% if order.status == "CANCELLED" %}
+        <div class="alert alert-secondary"><i class="bi bi-x-circle"></i> This order was cancelled and {{ order.price_paid|money }} was refunded to your wallet. Its unused tickets were cancelled.</div>
+      {% else %}
+        <div class="d-flex justify-content-between text-center mb-3">
+          {% for label, done, when in order.delivery_steps %}
+            <div class="flex-fill">
+              <i class="bi {% if done %}bi-check-circle-fill text-success{% else %}bi-circle text-muted{% endif %} fs-3"></i>
+              <div class="small {% if done %}fw-semibold{% else %}text-muted{% endif %}">{{ label }}</div>
+              {% if done and when %}<div class="small text-muted">{{ when|date:"d M" }}</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+        {% if order.status == "SHIPPED" and order.delivery_partner %}
+          <div class="alert alert-info small py-2"><i class="bi bi-truck"></i> Out for delivery with
+            <strong>{{ order.delivery_partner.display_name }}</strong> ·
+            <a href="{{ order.delivery_partner.tel_link }}" class="alert-link">{{ order.delivery_partner.full_phone }}</a></div>
+        {% endif %}
+      {% endif %}
+      <div class="d-flex gap-3 align-items-center">
+        <div style="width:96px">{% include "includes/product_image.html" with product=order.product img_class="rounded" %}</div>
+        <div class="flex-grow-1">
+          <a href="{{ order.product.get_absolute_url }}" class="fw-semibold">{{ order.product.name }}</a>
+          <div class="small text-muted">{{ order.product.category.name }}</div>
+          {% if order.coupon %}<div class="small"><i class="bi bi-ticket-perforated text-brand"></i> Bought with ticket <span class="ticket-code">{{ order.coupon.code }}</span> from {{ order.coupon.owner.profile.full_name|default:order.coupon.owner.email }}</div>{% endif %}
+        </div>
+        <div class="fs-5 fw-semibold">{{ order.price_paid|money }}</div>
+      </div>
+    </div>
+    {% if order.status == "DELIVERED" %}
+      <div class="card p-4 mt-3" id="delivery-proof">
+        <h2 class="h6"><i class="bi bi-camera"></i> Proof of delivery</h2>
+        <p class="small text-muted mb-2">Delivered {{ order.delivered_at|date:"d M Y, H:i" }}{% if order.delivery_partner %} by {{ order.delivery_partner.display_name }}{% endif %}.
+          {% if order.delivery_note %}“{{ order.delivery_note }}”{% endif %}</p>
+        {% if order.delivery_photo %}
+          <a href="{% url 'orders:delivery_photo' order.pk %}" target="_blank" rel="noopener">
+            <img src="{% url 'orders:delivery_photo' order.pk %}" alt="Delivery photo for order #{{ order.pk }}" class="img-fluid rounded border delivery-photo"></a>
+        {% else %}
+          <p class="small text-muted mb-0">No delivery photo for this order.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-4">
+    {% if tickets %}
+    <div class="card p-4 mb-3">
+      <h2 class="h6"><i class="bi bi-ticket-perforated"></i> Tickets from this order</h2>
+      <div class="d-flex flex-wrap gap-1 mb-2">
+        {% for t in tickets %}<span class="badge text-bg-{{ t.status|status_color }}" title="{{ t.code }}">{{ t.get_status_display }}</span>{% endfor %}
+      </div>
+      <a class="btn btn-sm btn-brand" href="{% url 'coupons:share' order.pk %}"><i class="bi bi-send"></i> Share tickets</a>
+    </div>
+    {% endif %}
+    <div class="card p-4">
+      <h2 class="h6"><i class="bi bi-truck"></i> Shipping to</h2>
+      <p class="small mb-0">{{ order.shipping_address|linebreaksbr }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}Order #{{ order.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'panel:order_list' %}" class="small"><i class="bi bi-arrow-left"></i> All orders</a>
+<div class="d-flex justify-content-between align-items-center my-2 flex-wrap gap-2">
+  <h1 class="h4 mb-0">Order #{{ order.pk }} <span class="badge fs-6 text-bg-{{ order.status|status_color }}">{{ order.get_status_display }}</span></h1>
+  {% if "CANCELLED" in order.allowed_next_statuses %}
+  {# Shipping and delivery happen in the Delivery card below (a delivery partner must be chosen). #}
+  <form method="post" action="{% url 'panel:order_status' order.pk %}"
+        onsubmit="return confirm('Cancel order #{{ order.pk }}? {{ order.price_paid|money|escapejs }} is refunded and its unused tickets are cancelled.');">{% csrf_token %}
+    <input type="hidden" name="status" value="CANCELLED">
+    <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-x-circle"></i> Cancel order</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3">
+      <div class="d-flex gap-3 align-items-center mb-2">
+        <div style="width:90px">{% include "includes/product_image.html" with product=order.product img_class="rounded" %}</div>
+        <div><a href="{% url 'panel:product_edit' order.product_id %}" class="fw-semibold">{{ order.product.name }}</a>
+          <div class="small text-muted">{{ order.created_at|date:"d M Y, H:i" }}</div>
+          <div class="fw-semibold">{{ order.price_paid|money }}</div></div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-4">Customer</dt><dd class="col-8"><a href="{% url 'panel:user_detail' order.user_id %}">{{ order.user.email }}</a></dd>
+        <dt class="col-4">Bought via</dt><dd class="col-8">{% if order.coupon %}ticket <a class="ticket-code" href="{% url 'panel:coupon_detail' order.coupon.code %}">{{ order.coupon.code }}</a> from {{ order.coupon.owner.email }}{% else %}Direct purchase{% endif %}</dd>
+        <dt class="col-4">Ship to</dt><dd class="col-8">{{ order.shipping_address|linebreaksbr }}</dd>
+      </dl>
+    </div>
+
+    {% if order.status != "CANCELLED" %}
+    <div class="card p-3 mb-3">
+      <h2 class="h6 d-flex align-items-center gap-2"><i class="bi bi-truck"></i> Delivery
+        <span class="badge text-bg-{{ order.status|status_color }}">{% if order.status == "PLACED" %}To ship{% else %}{{ order.get_status_display }}{% endif %}</span></h2>
+      <dl class="row small mb-2">
+        {% if order.delivery_partner %}<dt class="col-5">Delivery partner</dt><dd class="col-7"><a href="{% url 'panel:partner_detail' order.delivery_partner_id %}">{{ order.delivery_partner.display_name }}</a> · {{ order.delivery_partner.full_phone }}</dd>{% endif %}
+        {% if order.shipped_at %}<dt class="col-5">Shipped</dt><dd class="col-7">{{ order.shipped_at|date:"d M Y, H:i" }}</dd>{% endif %}
+        {% if order.delivered_at %}<dt class="col-5">Delivered</dt><dd class="col-7">{{ order.delivered_at|date:"d M Y, H:i" }}</dd>{% endif %}
+      </dl>
+      {% include "panel/delivery/_actions.html" %}
+    </div>
+    {% endif %}
+
+    <div class="card p-3">
+      <h2 class="h6"><i class="bi bi-diagram-3"></i> Ticket chain</h2>
+      <p class="small text-muted mb-2">From the first purchase down to this one. {{ descendants }} later order{{ descendants|pluralize }} came from this order's tickets.</p>
+      {% for o in chain %}
+        <div class="{% if not forloop.first %}tree-line{% endif %}">
+          <div class="small py-1 {% if o.pk == order.pk %}fw-bold{% endif %}">
+            <i class="bi {% if forloop.first %}bi-flag-fill text-brand{% else %}bi-arrow-return-right text-muted{% endif %}"></i>
+            <a href="{% url 'panel:order_detail' o.pk %}">#{{ o.pk }}</a> {{ o.user.profile.full_name|default:o.user.email }} · {{ o.product.name }}
+            {% if o.status == "CANCELLED" %}<span class="badge text-bg-secondary">cancelled</span>{% endif %}
+          </div>
+      {% endfor %}
+      {% for o in chain %}</div>{% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <h2 class="h6"><i class="bi bi-ticket-perforated"></i> Tickets issued by this order ({{ tickets|length }})</h2>
+      <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Code</th><th>Recipient</th><th>Status</th><th>Used for</th><th></th></tr></thead>
+        <tbody>
+        {% for t in tickets %}
+          {% with r=t.redemptions.all.0 %}
+          <tr>
+            <td class="ticket-code small">{{ t.code }}</td>
+            <td class="small">{% if t.recipient %}<a href="{% url 'panel:user_detail' t.recipient_id %}">{{ t.recipient.profile.full_name|default:t.recipient.email }}</a>{% else %}—{% endif %}</td>
+            <td><span class="badge text-bg-{{ t.status|status_color }}">{{ t.get_status_display }}</span></td>
+            <td class="small">{% if r %}<a href="{% url 'panel:order_detail' r.pk %}">#{{ r.pk }}</a> {{ r.product.name }}{% else %}—{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'panel:coupon_detail' t.code %}">Manage</a></td>
+          </tr>
+          {% endwith %}
+        {% empty %}<tr><td colspan="5" class="text-muted small">No tickets.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

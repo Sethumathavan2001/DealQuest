@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}My tickets{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">My tickets</h1>
+  <div class="d-flex gap-2 small">
+    <span class="badge text-bg-primary fs-6">{{ totals.available }} not shared</span>
+    <span class="badge text-bg-warning fs-6">{{ totals.sent }} sent</span>
+    <span class="badge text-bg-success fs-6">{{ totals.used }} used</span>
+  </div>
+</div>
+<p class="text-muted small">Every purchase gives you tickets to share. Open a purchase to send its tickets to friends, create accounts for new people, or keep one for yourself.</p>
+
+{% for order in page_obj %}
+  <div class="card mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div style="width:96px" class="flex-shrink-0">{% include "includes/product_image.html" with product=order.product img_class="rounded" %}</div>
+      <div class="flex-grow-1">
+        <div class="fw-semibold">{{ order.product.name }}</div>
+        <div class="small text-muted">Order #{{ order.pk }} · {{ order.created_at|date:"d M Y" }} · paid {{ order.price_paid|money0 }}
+          {% if order.status == "CANCELLED" %}<span class="badge text-bg-secondary">order cancelled</span>{% endif %}</div>
+        <div class="progress mt-2" style="height:.6rem" title="{{ order.n_used }} used, {{ order.n_sent }} sent, {{ order.n_available }} not shared">
+          <div class="progress-bar bg-success" style="width: {% widthratio order.n_used order.n_total 100 %}%"></div>
+          <div class="progress-bar bg-warning" style="width: {% widthratio order.n_sent order.n_total 100 %}%"></div>
+        </div>
+        <div class="small mt-1"><span class="text-success">{{ order.n_used }} used</span> · <span class="text-warning-emphasis">{{ order.n_sent }} sent</span> · <span class="text-primary">{{ order.n_available }} not shared</span> of {{ order.n_total }}</div>
+      </div>
+      <a class="btn {% if order.n_available %}btn-brand{% else %}btn-outline-secondary{% endif %}" href="{% url 'coupons:share' order.pk %}">
+        {% if order.n_available %}<i class="bi bi-send"></i> Share {{ order.n_available }} ticket{{ order.n_available|pluralize }}{% else %}View tickets{% endif %}</a>
+    </div>
+  </div>
+{% empty %}
+  <div class="card p-5 text-center text-muted">
+    <i class="bi bi-ticket-perforated display-6"></i>
+    <p class="mt-2">You don't have any tickets yet. Buy a ticket deal to get tickets to share.</p>
+    <a href="{% url 'core:home' %}" class="btn btn-brand mx-auto">Browse ticket deals</a>
+  </div>
+{% endfor %}
+{% include "includes/pagination.html" %}
+{% endblock %}

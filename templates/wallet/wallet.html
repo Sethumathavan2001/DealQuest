@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}My wallet{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card p-4 mb-4 text-white bg-brand">
+      <div class="small text-white-50">Current balance</div>
+      <div class="display-6 fw-semibold">{{ wallet.balance|money }}</div>
+    </div>
+
+    <div class="card p-4 mb-4" id="add-money">
+      <h2 class="h6 mb-1"><i class="bi bi-plus-circle"></i> Add money</h2>
+      {% if can_add_money %}
+        <p class="small text-muted">Enter the amount and press <strong>Submit request</strong>. You'll see where to pay
+          (Google Pay, UPI or bank), then upload a screenshot or PDF of the payment. The money is added once the admin confirms it.</p>
+        <form method="post" action="{% url 'wallet:add_money' %}" novalidate>{% csrf_token %}
+          {% with form=topup_form %}{% include "includes/form_fields.html" %}{% endwith %}
+          <button class="btn btn-brand w-100" type="submit">Submit request</button>
+        </form>
+      {% else %}
+        <p class="small text-muted mb-0">Adding money isn't open yet. The admin will add payment details soon.</p>
+      {% endif %}
+      {% if topups %}
+        <h3 class="h6 mt-4 mb-2 small text-uppercase text-muted">My add-money requests</h3>
+        {% for t in topups %}
+          <a href="{% url 'wallet:topup' t.pk %}" class="d-flex justify-content-between align-items-center border-bottom py-2 small text-decoration-none text-body">
+            <div><div class="fw-semibold">#{{ t.pk }} · {{ t.amount|money }}</div>
+              <div class="text-muted">{{ t.created_at|date:"d M Y, H:i" }}</div>
+              <span class="badge text-bg-{{ t.status|status_color }} mt-1">{{ t.get_status_display }}</span>
+              {% if t.admin_note %}<div class="text-muted fst-italic">"{{ t.admin_note }}"</div>{% endif %}</div>
+            <i class="bi bi-chevron-right text-muted"></i>
+          </a>
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    <div class="card p-4 mb-4" id="withdraw">
+      <h2 class="h6 mb-1"><i class="bi bi-bank"></i> Withdraw money</h2>
+      <p class="small text-muted">Tell us where to send it. The admin transfers the money to you and then approves the request.</p>
+      <form method="post" action="{% url 'wallet:withdraw' %}" class="withdraw-form" novalidate>{% csrf_token %}
+        {% with form=withdraw_form %}
+          {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+          {% include "includes/field.html" with field=form.amount %}
+          <label class="form-label">{{ form.method.label }}</label>
+          <div class="mb-2">{% for radio in form.method %}<div class="form-check form-check-inline">{{ radio.tag }}<label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>{% endfor %}</div>
+          <div class="method-pane" data-method="UPI">{% include "includes/field.html" with field=form.upi %}</div>
+          <div class="method-pane" data-method="BANK">
+            {% include "includes/field.html" with field=form.account_name %}
+            {% include "includes/field.html" with field=form.account_number %}
+            <div class="row g-2"><div class="col-6">{% include "includes/field.html" with field=form.ifsc %}</div>
+              <div class="col-6">{% include "includes/field.html" with field=form.bank_name %}</div></div>
+          </div>
+        {% endwith %}
+        <button class="btn btn-outline-primary w-100" type="submit">Request withdrawal</button>
+        <div class="form-text">The amount is held from your balance straight away. It comes back if the request is rejected.</div>
+      </form>
+      {% if withdrawals %}
+        <h3 class="h6 mt-4 mb-2 small text-uppercase text-muted">My withdrawal requests</h3>
+        {% for w in withdrawals %}
+          <div class="d-flex justify-content-between align-items-start border-bottom py-2 small">
+            <div>
+              <div class="fw-semibold">#{{ w.pk }} · {{ w.amount|money }}</div>
+              <div class="text-muted">{{ w.created_at|date:"d M Y, H:i" }}</div>
+              {% if w.admin_note %}<div class="text-muted fst-italic">"{{ w.admin_note }}"</div>{% endif %}
+            </div>
+            <span class="badge text-bg-{{ w.status|status_color }}">{{ w.get_status_display }}</span>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h1 class="h5 mb-0">Transaction history</h1>
+        <form method="get" class="d-flex gap-2">
+          {{ filter_form.type }}
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>Date</th><th>Type</th><th>Details</th><th class="text-end">Amount</th><th class="text-end">Balance</th></tr></thead>
+          <tbody>
+          {% for tx in page_obj %}
+            <tr>
+              <td class="small text-nowrap">{{ tx.created_at|date:"d M Y, H:i" }}</td>
+              <td><span class="badge text-bg-{{ tx.type|status_color }}">{{ tx.get_type_display }}</span></td>
+              <td class="small">{{ tx.note }}{% if tx.reference %} <span class="text-muted">({{ tx.reference }})</span>{% endif %}</td>
+              <td class="text-end text-nowrap {% if tx.is_credit %}amount-credit{% else %}amount-debit{% endif %}">{% if tx.is_credit %}+{% endif %}{{ tx.amount|money }}</td>
+              <td class="text-end text-nowrap">{{ tx.balance_after|money }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No transactions yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "includes/pagination.html" %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  // Show the GPay/UPI box or the bank-account boxes, depending on the choice.
+  document.querySelectorAll(".withdraw-form").forEach(function (form) {
+    function update() {
+      const checked = form.querySelector("input[name=method]:checked");
+      const method = checked ? checked.value : "UPI";
+      form.querySelectorAll(".method-pane").forEach(function (pane) { pane.hidden = pane.dataset.method !== method; });
+    }
+    form.addEventListener("change", update);
+    update();
+  });
+</script>
+{% endblock %}

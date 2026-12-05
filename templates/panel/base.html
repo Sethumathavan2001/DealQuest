@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{% block panel_title %}Admin panel{% endblock %}{% endblock %}
+{% block full %}
+<div class="container-fluid px-lg-4">
+  <div class="row">
+    <aside class="col-lg-2 mb-3">
+      <div class="card p-2 panel-sidebar position-sticky" style="top: 1rem;">
+        <div class="small text-uppercase text-muted px-2 pt-2 pb-1">Admin panel</div>
+        <nav class="nav flex-column">
+          {% include "panel/_sidebar.html" %}
+        </nav>
+      </div>
+    </aside>
+    <section class="col-lg-10">
+      {% include "includes/messages.html" %}
+      {% block content %}{% endblock %}
+    </section>
+  </div>
+</div>
+{% endblock %}

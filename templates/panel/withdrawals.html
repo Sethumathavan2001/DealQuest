@@ -1,0 +1,45 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}Withdrawals{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0">Withdrawal requests</h1>
+  <div class="btn-group btn-group-sm">
+    {% for v, l in statuses %}<a href="?status={{ v }}" class="btn btn-outline-primary {% if status == v %}active{% endif %}">{{ l }}</a>{% endfor %}
+    <a href="?status=ALL" class="btn btn-outline-primary {% if not status %}active{% endif %}">All</a>
+  </div>
+</div>
+<p class="small text-muted">The amount is already held from the user's wallet. <strong>Approve</strong> once you've paid them offline. <strong>Reject</strong> returns the money to their wallet.</p>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light"><tr><th>#</th><th>User</th><th class="text-end">Amount</th><th>Payout details</th><th>Requested</th><th>Status</th><th style="min-width:300px">Action / note</th></tr></thead>
+      <tbody>
+      {% for w in page_obj %}
+        <tr>
+          <td>{{ w.pk }}</td>
+          <td class="small"><a href="{% url 'panel:user_detail' w.user_id %}">{{ w.user.email }}</a><div class="text-muted">{{ w.user.profile.full_name }}</div></td>
+          <td class="text-end fw-semibold">{{ w.amount|money }}</td>
+          <td class="small" style="white-space:pre-line">{{ w.payout_details }}</td>
+          <td class="small">{{ w.created_at|date:"d M Y, H:i" }}</td>
+          <td><span class="badge text-bg-{{ w.status|status_color }}">{{ w.get_status_display }}</span></td>
+          <td>
+            {% if w.status == "PENDING" %}
+              <form method="post" action="{% url 'panel:withdrawal_process' w.pk %}" class="d-flex gap-1">{% csrf_token %}
+                <input type="text" name="admin_note" class="form-control form-control-sm" placeholder="Note (required to reject)" maxlength="255">
+                <button name="action" value="approve" class="btn btn-sm btn-success" onclick="return confirm('Approve withdrawal #{{ w.pk }}?');">Approve</button>
+                <button name="action" value="reject" class="btn btn-sm btn-outline-danger" onclick="return confirm('Reject and refund withdrawal #{{ w.pk }}?');">Reject</button>
+              </form>
+            {% else %}
+              <div class="small">{{ w.admin_note|default:"—" }}</div>
+              <div class="small text-muted">by {{ w.processed_by.email|default:"?" }} · {{ w.processed_at|date:"d M Y, H:i" }}</div>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No withdrawal requests here.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

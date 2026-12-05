@@ -1,0 +1,126 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">Dashboard</h1>
+  <span class="small text-muted">{% now "d M Y, H:i" %}</span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card p-3 stat-card h-100">
+    <div class="small text-muted"><i class="bi bi-people"></i> Users</div>
+    <div class="display-6">{{ stats.users }}</div>
+    <div class="small text-muted">{{ stats.customers }} customers</div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card p-3 stat-card h-100">
+    <div class="small text-muted"><i class="bi bi-box-seam"></i> Products</div>
+    <div class="display-6">{{ stats.products }}</div>
+    <div class="small text-muted">{{ stats.active_products }} active</div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card p-3 stat-card h-100">
+    <div class="small text-muted"><i class="bi bi-receipt"></i> Orders</div>
+    <div class="display-6">{{ stats.orders }}</div>
+    <div class="small"><a href="{% url 'panel:delivery_list' %}">{{ stats.orders_placed }} to ship</a> <span class="text-muted">· revenue {{ stats.revenue|money }}</span></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card p-3 stat-card h-100">
+    <div class="small text-muted"><i class="bi bi-wallet2"></i> Wallet balances (all users)</div>
+    <div class="display-6">{{ stats.wallet_total|money }}</div>
+    <div class="small"><a href="{% url 'panel:withdrawal_list' %}">{{ stats.pending_withdrawals }} pending withdrawal{{ stats.pending_withdrawals|pluralize }}</a> · {{ stats.pending_amount|money }}</div>
+    <div class="small"><a href="{% url 'panel:topup_list' %}">{{ stats.pending_topups }} add-money request{{ stats.pending_topups|pluralize }} to review</a></div>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md"><a class="card p-3 text-decoration-none h-100" href="{% url 'panel:coupon_list' %}">
+    <div class="small text-muted">Tickets issued</div><div class="fs-3 fw-semibold">{{ stats.issued }}</div></a></div>
+  <div class="col-6 col-md"><a class="card p-3 text-decoration-none h-100" href="{% url 'panel:coupon_list' %}?status=AVAILABLE">
+    <div class="small text-muted">Not shared yet</div><div class="fs-3 fw-semibold text-primary">{{ stats.available }}</div></a></div>
+  <div class="col-6 col-md"><a class="card p-3 text-decoration-none h-100" href="{% url 'panel:coupon_list' %}?status=SENT">
+    <div class="small text-muted">Sent, waiting in carts</div><div class="fs-3 fw-semibold text-warning">{{ stats.sent }}</div></a></div>
+  <div class="col-6 col-md"><a class="card p-3 text-decoration-none h-100" href="{% url 'panel:coupon_list' %}?status=REDEEMED">
+    <div class="small text-muted">Used</div><div class="fs-3 fw-semibold text-success">{{ stats.redeemed }}</div></a></div>
+  <div class="col-12 col-md"><div class="card p-3 h-100">
+    <div class="small text-muted">Ticket use rate</div>
+    <div class="fs-3 fw-semibold">{% if stats.redemption_rate is not None %}{{ stats.redemption_rate }}%{% else %}—{% endif %}</div>
+    <div class="small text-muted">used ÷ issued · {{ stats.coupon_orders }} orders via tickets</div>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h2 class="h6">Orders per day <span class="text-muted fw-normal">· last 14 days</span></h2>
+    <div style="height:260px"><canvas id="ordersChart" aria-label="Orders per day, last 14 days" role="img"></canvas></div>
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100">
+    <h2 class="h6">Revenue by product <span class="text-muted fw-normal">· top 8, excluding cancelled</span></h2>
+    <div style="height:260px"><canvas id="revenueChart" aria-label="Revenue by product" role="img"></canvas></div>
+  </div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <div class="d-flex justify-content-between"><h2 class="h6">Recent orders</h2><a class="small" href="{% url 'panel:order_list' %}">All orders</a></div>
+    <table class="table table-sm mb-0">
+      <tbody>
+      {% for o in recent_orders %}
+        <tr><td>#{{ o.pk }}</td><td>{{ o.product.name }}</td><td class="small text-muted">{{ o.user.email }}</td>
+          <td class="text-end">{{ o.price_paid|money }}</td><td><span class="badge text-bg-{{ o.status|status_color }}">{{ o.get_status_display }}</span></td></tr>
+      {% empty %}<tr><td class="text-muted">No orders yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100">
+    <div class="d-flex justify-content-between"><h2 class="h6">Pending withdrawals</h2><a class="small" href="{% url 'panel:withdrawal_list' %}">Process</a></div>
+    <table class="table table-sm mb-0">
+      <tbody>
+      {% for w in pending_list %}
+        <tr><td>#{{ w.pk }}</td><td class="small">{{ w.user.email }}</td><td class="text-end">{{ w.amount|money }}</td><td class="small text-muted">{{ w.created_at|timesince }} ago</td></tr>
+      {% empty %}<tr><td class="text-muted">Nothing pending. 🎉</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</div>
+
+{{ orders_chart|json_script:"orders-data" }}
+{{ revenue_chart|json_script:"revenue-data" }}
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const brand = "#e8336f", ink = "#6c757d", grid = "rgba(0,0,0,0.06)";
+    const symbol = "{{ CURRENCY_SYMBOL|escapejs }}";
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = ink;
+    const common = {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      interaction: { mode: "index", intersect: false },
+    };
+
+    const o = JSON.parse(document.getElementById("orders-data").textContent);
+    new Chart(document.getElementById("ordersChart"), {
+      type: "bar",
+      data: { labels: o.labels, datasets: [{ label: "Orders", data: o.orders, backgroundColor: brand,
+        borderRadius: 4, borderSkipped: "start", maxBarThickness: 22 }] },
+      options: { ...common,
+        scales: { x: { grid: { display: false } },
+                  y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: grid }, border: { display: false } } } },
+    });
+
+    const r = JSON.parse(document.getElementById("revenue-data").textContent);
+    new Chart(document.getElementById("revenueChart"), {
+      type: "bar",
+      data: { labels: r.labels, datasets: [{ label: "Revenue", data: r.revenue, backgroundColor: brand,
+        borderRadius: 4, borderSkipped: "start", maxBarThickness: 18 }] },
+      options: { ...common, indexAxis: "y",
+        plugins: { legend: { display: false },
+                   tooltip: { callbacks: { label: (c) => " " + symbol + c.parsed.x.toLocaleString(undefined, { minimumFractionDigits: 2 }) } } },
+        scales: { x: { beginAtZero: true, grid: { color: grid }, border: { display: false },
+                       ticks: { callback: (v) => symbol + Number(v).toLocaleString() } },
+                  y: { grid: { display: false } } } },
+    });
+  })();
+</script>
+{% endblock %}

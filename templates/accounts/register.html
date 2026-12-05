@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card p-4">
+      <h1 class="h4 mb-1">Create your account</h1>
+      <p class="text-muted small">Your address is used to ship your orders.</p>
+      <form method="post" action="{% url 'accounts:register' %}" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn btn-brand w-100" type="submit">Register</button>
+      </form>
+      <p class="small mt-3 mb-0">Already registered? <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Log in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

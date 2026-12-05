@@ -1,0 +1,65 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}Delivery{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0">Delivery</h1>
+  <div class="btn-group btn-group-sm flex-wrap">
+    {% for key, label, n in tabs %}<a href="?tab={{ key }}" class="btn btn-outline-primary {% if tab == key %}active{% endif %}">{{ label }} <span class="badge text-bg-light">{{ n }}</span></a>{% endfor %}
+  </div>
+</div>
+<p class="small text-muted">
+  {% if tab == "to_ship" %}Every paid order that hasn't shipped yet, oldest first. Choose the <strong>delivery partner</strong>
+    who will take it, then press <strong>Mark as shipped</strong>. It appears in their delivery app straight away.
+  {% elif tab == "shipped" %}Out for delivery. The partner marks it delivered from their app with a photo; you can
+    reassign an order if a partner can't deliver it.
+  {% else %}Delivered orders, newest first, with the partner's delivery photo.{% endif %}
+</p>
+<form method="get" class="card p-3 mb-3">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div class="row g-2">
+    <div class="col-md-6"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Order #, customer email, name or phone, product, partner"></div>
+    {% if tab != "to_ship" %}
+    <div class="col-md-4">
+      <select name="partner" class="form-select" aria-label="Delivery partner">
+        <option value="">All delivery partners</option>
+        {% for p in all_partners %}<option value="{{ p.pk }}" {% if p.pk == partner_id %}selected{% endif %}>{{ p.display_name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2 d-grid"><button class="btn btn-outline-secondary">Search</button></div>
+  </div>
+</form>
+{% if tab == "to_ship" and not partners %}
+  <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> You need at least one active delivery partner
+    to ship orders. <a href="{% url 'panel:partner_list' %}" class="alert-link">Add a delivery partner</a>.</div>
+{% endif %}
+<div class="card">
+  <ul class="list-group list-group-flush">
+  {% for o in page_obj %}
+    <li class="list-group-item py-3">
+      <div class="row g-3 align-items-center">
+        <div class="col-lg-4">
+          <div class="d-flex gap-2 align-items-center">
+            <div style="width:56px" class="flex-shrink-0">{% include "includes/product_image.html" with product=o.product img_class="rounded" %}</div>
+            <div class="small">
+              <a href="{% url 'panel:order_detail' o.pk %}" class="fw-semibold">#{{ o.pk }}</a> · {{ o.product.name }}
+              <div class="text-muted">Paid {{ o.price_paid|money }} · {{ o.created_at|date:"d M Y, H:i" }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4 small">
+          <a href="{% url 'panel:user_detail' o.user_id %}">{{ o.user.profile.full_name|default:o.user.email }}</a>
+          <span class="text-muted">· {{ o.user.email }}</span>
+          <div class="text-muted mt-1">{{ o.shipping_address|linebreaksbr }}</div>
+        </div>
+        <div class="col-lg-4">{% include "panel/delivery/_actions.html" with order=o %}</div>
+      </div>
+    </li>
+  {% empty %}
+    <li class="list-group-item text-center text-muted py-4">{% if q %}No orders match “{{ q }}”.{% elif tab == "to_ship" %}Nothing to ship right now.{% else %}No orders here.{% endif %}</li>
+  {% endfor %}
+  </ul>
+</div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

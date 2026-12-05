@@ -1,0 +1,5 @@
+{% if form.non_field_errors %}
+  <div class="alert alert-danger py-2">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+{% endif %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+{% for field in form.visible_fields %}{% include "includes/field.html" %}{% endfor %}

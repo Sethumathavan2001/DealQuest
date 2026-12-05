@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}Add money #{{ req.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'wallet:home' %}" class="small"><i class="bi bi-arrow-left"></i> My wallet</a>
+<div class="d-flex justify-content-between align-items-center my-2 flex-wrap gap-2">
+  <h1 class="h4 mb-0">Add {{ req.amount|money }} to your wallet</h1>
+  <span class="badge fs-6 text-bg-{{ req.status|status_color }}">{{ req.get_status_display }}</span>
+</div>
+<p class="small text-muted">Request #{{ req.pk }} · created {{ req.created_at|date:"d M Y, H:i" }}</p>
+
+{% if req.status == "APPROVED" %}
+  <div class="alert alert-success"><i class="bi bi-check-circle"></i> {{ req.amount|money }} was added to your wallet on {{ req.processed_at|date:"d M Y, H:i" }}.{% if req.admin_note %} Note: "{{ req.admin_note }}"{% endif %}</div>
+{% elif req.status == "REJECTED" %}
+  <div class="alert alert-danger"><i class="bi bi-x-circle"></i> The admin couldn't confirm this payment: "{{ req.admin_note }}". If you did pay, start a new request and upload a clearer proof.</div>
+{% elif req.status == "CANCELLED" %}
+  <div class="alert alert-secondary">You cancelled this request.</div>
+{% elif req.status == "IN_REVIEW" %}
+  <div class="alert alert-warning"><i class="bi bi-hourglass-split"></i> Your proof was sent on {{ req.submitted_at|date:"d M Y, H:i" }}. The admin is checking the payment; the money is added as soon as it's confirmed.</div>
+{% endif %}
+
+<div class="row g-4">
+  {% if req.is_open %}
+  <div class="col-lg-7">
+    <div class="card p-4 h-100">
+      <h2 class="h6"><span class="badge rounded-pill bg-gradient-brand me-1">1</span> Pay {{ req.amount|money }} to one of these accounts</h2>
+      <p class="small text-muted">Write <strong class="ticket-code">{{ req.payment_note }}</strong> in the payment note so the admin can match it to you.</p>
+      {% for m in methods %}
+        <div class="border rounded-3 p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div class="flex-grow-1">
+              <div class="fw-semibold mb-1"><i class="bi {% if m.kind == 'BANK' %}bi-bank{% else %}bi-phone{% endif %}"></i> {{ m.label }}
+                <span class="small text-muted fw-normal">· {{ m.get_kind_display }}</span></div>
+              <table class="table table-sm mb-1">
+                {% for name, value in m.detail_rows %}
+                  <tr>{% if name %}<th class="small text-muted fw-normal" style="width:40%">{{ name }}</th>{% endif %}
+                    <td {% if not name %}colspan="2"{% endif %}><span class="fw-semibold copy-value">{{ value }}</span>
+                      <button type="button" class="btn btn-link btn-sm p-0 ms-1 copy-btn" title="Copy"><i class="bi bi-clipboard"></i></button></td></tr>
+                {% endfor %}
+              </table>
+              {% if m.instructions %}<div class="small text-muted">{{ m.instructions }}</div>{% endif %}
+            </div>
+            {% if m.qr_code %}<img src="{{ m.qr_code.url }}" alt="QR code for {{ m.label }}" class="rounded border" style="width:130px;height:130px;object-fit:contain">{% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <div class="alert alert-warning small mb-0">The admin hasn't added payment details yet. Please check back later.</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-4 h-100">
+      <h2 class="h6"><span class="badge rounded-pill bg-gradient-brand me-1">2</span> {% if req.proof %}Replace your payment proof{% else %}Upload your payment proof{% endif %}</h2>
+      {% if req.proof %}<p class="small"><i class="bi bi-paperclip"></i> <a href="{% url 'wallet:topup_proof' req.pk %}" target="_blank" rel="noopener">View the proof you sent</a>{% if req.transaction_ref %} · Ref {{ req.transaction_ref }}{% endif %}</p>{% endif %}
+      <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <button class="btn btn-brand w-100"><i class="bi bi-upload"></i> {% if req.proof %}Send new proof{% else %}Send proof{% endif %}</button>
+      </form>
+      <form method="post" action="{% url 'wallet:topup_cancel' req.pk %}" class="mt-2" onsubmit="return confirm('Cancel this request? Only cancel if you have not paid.');">{% csrf_token %}
+        <button class="btn btn-sm btn-link text-danger p-0">Cancel this request</button>
+      </form>
+    </div>
+  </div>
+  {% elif req.proof %}
+  <div class="col-12"><p class="small"><i class="bi bi-paperclip"></i> <a href="{% url 'wallet:topup_proof' req.pk %}" target="_blank" rel="noopener">View the proof you sent</a>{% if req.transaction_ref %} · Ref {{ req.transaction_ref }}{% endif %}</p></div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const value = btn.parentElement.querySelector(".copy-value").textContent.trim();
+      navigator.clipboard.writeText(value).then(function () { btn.innerHTML = '<i class="bi bi-check2"></i>'; });
+    });
+  });
+</script>
+{% endblock %}

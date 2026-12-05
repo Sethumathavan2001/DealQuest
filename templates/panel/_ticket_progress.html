@@ -1,0 +1,7 @@
+{# Bar of used (green) and sent (yellow) tickets out of total. Params: used, sent, total #}
+<div class="progress" style="height:.6rem" title="{{ used }} used, {{ sent }} sent, of {{ total }}" role="img"
+     aria-label="{{ used }} of {{ total }} tickets used">
+  <div class="progress-bar bg-success" style="width: {% widthratio used total 100 %}%"></div>
+  <div class="progress-bar bg-warning" style="width: {% widthratio sent total 100 %}%"></div>
+</div>
+<div class="small text-muted">{% widthratio used total 100 %}% used</div>

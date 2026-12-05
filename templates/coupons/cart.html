@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}Cart{% endblock %}
+{% block content %}
+<h1 class="h4 mb-1"><i class="bi bi-cart3"></i> Cart</h1>
+<p class="text-muted small">Tickets people sent you. Click a ticket to see every product you can buy with it.</p>
+
+<div class="row g-3">
+{% for card in cards %}
+  {% with c=card.coupon %}
+  <div class="col-md-6 col-xl-4">
+    <a href="{% url 'core:home' %}?coupon={{ c.code }}" class="text-decoration-none text-dark">
+      <div class="ticket product-card d-flex h-100">
+        <div class="ticket-stub p-3 d-flex flex-column justify-content-center text-center" style="min-width:96px">
+          <div class="display-6 fw-bold lh-1">{{ c.ticket_count }}</div>
+          <div class="small">tickets</div>
+        </div>
+        <div class="p-3 flex-grow-1">
+          <div class="small text-muted">From {% if c.owner == user %}yourself{% else %}{{ c.owner.profile.full_name|default:c.owner.email }}{% endif %} · {{ c.sent_at|date:"d M Y" }}</div>
+          <div class="fs-4 fw-bold">{{ c.price|money0 }}</div>
+          <div class="small">Buy any {{ c.ticket_count }}-ticket product at this price</div>
+          <div class="ticket-code small text-muted mt-1">{{ c.code }}</div>
+          <span class="btn btn-sm btn-brand mt-2 text-nowrap">Use ticket · {{ card.n_products }} product{{ card.n_products|pluralize }} <i class="bi bi-arrow-right"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  {% endwith %}
+{% empty %}
+  <div class="col-12"><div class="card p-5 text-center text-muted">
+    <i class="bi bi-cart display-6"></i>
+    <p class="mt-2 mb-0">Your cart is empty. When someone sends you a ticket, it shows up here.</p>
+  </div></div>
+{% endfor %}
+</div>
+
+{% if used %}
+<h2 class="h6 mt-5">Tickets you've used</h2>
+<div class="card">
+  <table class="table table-sm mb-0">
+    <tbody>
+    {% for c in used %}
+      {% with o=c.redemptions.all.0 %}
+      <tr><td class="ticket-code small">{{ c.code }}</td><td class="small">from {{ c.owner.profile.full_name|default:c.owner.email }}</td>
+        <td class="small">{% if o %}<a href="{{ o.get_absolute_url }}">{{ o.product.name }}</a>{% endif %}</td>
+        <td class="small text-end">{{ c.price|money0 }}</td><td class="small text-muted">{{ c.redeemed_at|date:"d M Y" }}</td></tr>
+      {% endwith %}
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

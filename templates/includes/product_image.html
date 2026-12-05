@@ -1,0 +1,5 @@
+{% if product.image %}
+  <img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-img {{ img_class }}" loading="lazy">
+{% else %}
+  <div class="product-img-placeholder {{ img_class }}"><i class="bi bi-bag-heart"></i></div>
+{% endif %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}{% if coupon %}Use your ticket{% else %}Tickets{% endif %}{% endblock %}
+{% block content %}
+{% if coupon %}
+  <div class="ticket d-flex mb-4">
+    <div class="ticket-stub p-3 px-4 d-flex flex-column justify-content-center text-center">
+      <div class="fs-2 fw-bold lh-1">{{ coupon.ticket_count }}</div>
+      <div class="small">tickets</div>
+    </div>
+    <div class="p-3 px-4 flex-grow-1 d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <div class="small text-muted">Using ticket coupon <span class="ticket-code fw-semibold">{{ coupon.code }}</span> from {{ coupon.owner.profile.full_name|default:coupon.owner.email }}</div>
+        <div class="h5 mb-0">Pick any {{ coupon.ticket_count }}-ticket product below for <span class="text-brand">{{ coupon.price|money0 }}</span></div>
+        <div class="small text-muted">After you buy, you get {{ coupon.ticket_count }} new tickets of your own to share.</div>
+      </div>
+      <a href="{% url 'core:home' %}" class="btn btn-sm btn-outline-secondary">Show all tickets</a>
+    </div>
+  </div>
+{% else %}
+  <section class="hero p-4 p-md-5 mb-4">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge bg-gradient-brand mb-3"><i class="bi bi-stars"></i> Ticket deals</span>
+        <h1 class="display-5 fw-bold">Pay the ticket price.<br>Share the tickets.</h1>
+        <p class="lead mb-0 text-white-50">Every product has one ticket offer. Buy it at the ticket price, far below the original price, and get 4–8 tickets to share. Friends use them to buy at the same price.</p>
+      </div>
+      <div class="col-lg-5">
+        <div class="row g-2 text-center small">
+          <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><i class="bi bi-ticket-perforated fs-3"></i><div class="mt-1">Choose a ticket</div></div></div>
+          <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><i class="bi bi-wallet2 fs-3"></i><div class="mt-1">Pay from wallet</div></div></div>
+          <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><i class="bi bi-send fs-3"></i><div class="mt-1">Share your tickets</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+    <span class="small text-muted me-1">Ticket count:</span>
+    <a href="?{% url_replace count='' page='' %}" class="btn btn-sm rounded-pill count-pill {% if not count %}btn-dark{% else %}btn-outline-dark{% endif %}">All</a>
+    {% for n, total in counts %}
+      <a href="?{% url_replace count=n page='' %}" class="btn btn-sm rounded-pill count-pill {% if count == n|stringformat:'s' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+        <i class="bi bi-ticket-perforated"></i> {{ n }} <span class="opacity-50">({{ total }})</span></a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<form method="get" class="card p-2 mb-4">
+  {% if coupon %}<input type="hidden" name="coupon" value="{{ coupon.code }}">{% elif count %}<input type="hidden" name="count" value="{{ count }}">{% endif %}
+  <div class="row g-2">
+    <div class="col-md-5"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search tickets, e.g. phone, sofa"></div>
+    <div class="col-md-3">
+      <select name="category" class="form-select">
+        <option value="">All categories</option>
+        {% for c in categories %}<option value="{{ c.slug }}" {% if current_category.pk == c.pk %}selected{% endif %}>{{ c.name }} ({{ c.n }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="sort" class="form-select">{% for key, label in sorts %}<option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-brand" type="submit"><i class="bi bi-search"></i> Search</button></div>
+  </div>
+</form>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 mb-0">{% if coupon %}Products for your ticket{% elif count %}{{ count }}-ticket deals{% else %}All ticket deals{% endif %}</h2>
+  <span class="small text-muted">{{ page_obj.paginator.count }} product{{ page_obj.paginator.count|pluralize }}{% if filtered %} · <a href="{% url 'core:home' %}{% if coupon %}?coupon={{ coupon.code }}{% endif %}">clear filters</a>{% endif %}</span>
+</div>
+<div class="row g-3">
+  {% for product in page_obj %}
+    <div class="col-6 col-md-4 col-xl-3">{% include "includes/product_card.html" %}</div>
+  {% empty %}
+    <div class="col-12"><div class="card p-5 text-center text-muted">
+      <i class="bi bi-ticket-perforated display-6"></i>
+      <p class="mt-2 mb-0">{% if coupon %}No products match this ticket right now. Please check back later.{% else %}No tickets match your search.{% endif %}</p>
+    </div></div>
+  {% endfor %}
+</div>
+<div class="mt-4">{% include "includes/pagination.html" %}</div>
+{% endblock %}

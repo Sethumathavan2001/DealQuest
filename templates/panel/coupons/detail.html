@@ -1,0 +1,72 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}Ticket {{ coupon.code }}{% endblock %}
+{% block content %}
+<a href="{% url 'panel:coupon_list' %}" class="small"><i class="bi bi-arrow-left"></i> All tickets</a>
+<div class="ticket d-flex my-3">
+  <div class="ticket-stub p-3 px-4 text-center d-flex flex-column justify-content-center">
+    <div class="display-6 fw-bold lh-1">{{ coupon.ticket_count }}</div><div class="small">tickets</div>
+  </div>
+  <div class="p-3 px-4 flex-grow-1 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <div class="ticket-code fs-4 fw-bold">{{ coupon.code }}</div>
+      <div class="text-muted small">Valid for {{ coupon.ticket_count }}-ticket products at {{ coupon.price|money0 }}</div>
+    </div>
+    <span class="badge fs-6 text-bg-{{ coupon.status|status_color }}">{{ coupon.get_status_display }}</span>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3">
+      <dl class="row small mb-0">
+        <dt class="col-5">Issued by order</dt><dd class="col-7"><a href="{% url 'panel:order_detail' coupon.source_order_id %}">#{{ coupon.source_order_id }}</a> · {{ coupon.source_order.product.name }}</dd>
+        <dt class="col-5">Owner (sharer)</dt><dd class="col-7"><a href="{% url 'panel:user_detail' coupon.owner_id %}">{{ coupon.owner.email }}</a></dd>
+        <dt class="col-5">Recipient</dt><dd class="col-7">{% if coupon.recipient %}<a href="{% url 'panel:user_detail' coupon.recipient_id %}">{{ coupon.recipient.email }}</a>{% else %}—{% endif %}</dd>
+        <dt class="col-5">Created</dt><dd class="col-7">{{ coupon.created_at|date:"d M Y, H:i" }}</dd>
+        <dt class="col-5">Sent</dt><dd class="col-7">{{ coupon.sent_at|date:"d M Y, H:i"|default:"—" }}</dd>
+        <dt class="col-5">Used</dt><dd class="col-7">{{ coupon.redeemed_at|date:"d M Y, H:i"|default:"—" }}</dd>
+      </dl>
+    </div>
+
+    {% if coupon.status == "AVAILABLE" or coupon.status == "SENT" %}
+    <div class="card p-3">
+      <h2 class="h6">Edit ticket</h2>
+      <form method="post" action="{% url 'panel:coupon_action' coupon.code 'assign' %}" novalidate>{% csrf_token %}
+        {% with form=assign_form %}{% include "includes/form_fields.html" %}{% endwith %}
+        <button class="btn btn-brand btn-sm"><i class="bi bi-send"></i> {% if coupon.recipient %}Give to someone else{% else %}Give ticket{% endif %}</button>
+      </form>
+      <hr>
+      <div class="d-flex gap-2">
+        {% if coupon.status == "SENT" %}
+        <form method="post" action="{% url 'panel:coupon_action' coupon.code 'take-back' %}">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Take back (unshare)</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'panel:coupon_action' coupon.code 'cancel' %}" onsubmit="return confirm('Cancel ticket {{ coupon.code }}? It can no longer be used.');">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel ticket</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-7">
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Orders placed with this ticket</h2>
+      <table class="table table-sm mb-0">
+        {% for o in redemptions %}
+          <tr><td><a href="{% url 'panel:order_detail' o.pk %}">#{{ o.pk }}</a></td><td>{{ o.product.name }}</td><td class="small">{{ o.user.email }}</td>
+            <td><span class="badge text-bg-{{ o.status|status_color }}">{{ o.get_status_display }}</span></td></tr>
+        {% empty %}<tr><td class="text-muted small">Not used yet.</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="card p-3">
+      <h2 class="h6">Products this ticket can buy</h2>
+      <div class="d-flex flex-wrap gap-2">
+        {% for p in matching %}<a class="badge text-bg-light border text-decoration-none" href="{% url 'panel:product_edit' p.pk %}">{{ p.name }}</a>
+        {% empty %}<span class="small text-muted">No active product has {{ coupon.ticket_count }} tickets at {{ coupon.price|money0 }} right now.</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

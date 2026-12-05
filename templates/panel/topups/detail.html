@@ -1,0 +1,72 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}Add-money request #{{ req.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'panel:topup_list' %}" class="small"><i class="bi bi-arrow-left"></i> All requests</a>
+<div class="d-flex justify-content-between align-items-center my-2 flex-wrap gap-2">
+  <h1 class="h4 mb-0">Add {{ req.amount|money }} · <span class="ticket-code">{{ req.payment_note }}</span></h1>
+  <span class="badge fs-6 text-bg-{{ req.status|status_color }}">{{ req.get_status_display }}</span>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3 h-100">
+      <h2 class="h6"><i class="bi bi-paperclip"></i> Payment proof</h2>
+      {% if req.proof %}
+        {% if req.proof_is_pdf %}
+          <iframe src="{% url 'wallet:topup_proof' req.pk %}" title="Payment proof PDF" class="w-100 border rounded" style="height:560px"></iframe>
+        {% else %}
+          <a href="{% url 'wallet:topup_proof' req.pk %}" target="_blank" rel="noopener">
+            <img src="{% url 'wallet:topup_proof' req.pk %}" alt="Payment screenshot" class="img-fluid border rounded" style="max-height:560px"></a>
+        {% endif %}
+        <a class="small mt-2" href="{% url 'wallet:topup_proof' req.pk %}" target="_blank" rel="noopener">Open in a new tab</a>
+      {% else %}
+        <p class="text-muted small mb-0">The customer hasn't uploaded a proof yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3">
+      <dl class="row small mb-0">
+        <dt class="col-5">Customer</dt><dd class="col-7"><a href="{% url 'panel:user_detail' req.user_id %}">{{ req.user.profile.full_name|default:req.user.email }}</a><div class="text-muted">{{ req.user.email }} · {{ req.user.full_phone }}</div></dd>
+        <dt class="col-5">Amount</dt><dd class="col-7 fw-semibold">{{ req.amount|money }}</dd>
+        <dt class="col-5">Paid to</dt><dd class="col-7">{{ req.paid_via.label|default:"—" }}</dd>
+        <dt class="col-5">Transaction ID / UTR</dt><dd class="col-7">{{ req.transaction_ref|default:"—" }}</dd>
+        <dt class="col-5">Payment note</dt><dd class="col-7 ticket-code">{{ req.payment_note }}</dd>
+        <dt class="col-5">Requested</dt><dd class="col-7">{{ req.created_at|date:"d M Y, H:i" }}</dd>
+        <dt class="col-5">Proof sent</dt><dd class="col-7">{{ req.submitted_at|date:"d M Y, H:i"|default:"—" }}</dd>
+        <dt class="col-5">Wallet now</dt><dd class="col-7">{{ balance|money }}</dd>
+        {% if req.processed_at %}
+        <dt class="col-5">Decided</dt><dd class="col-7">{{ req.processed_at|date:"d M Y, H:i" }} by {{ req.processed_by.email|default:"?" }}</dd>
+        <dt class="col-5">Note</dt><dd class="col-7">{{ req.admin_note|default:"—" }}</dd>
+        {% endif %}
+      </dl>
+    </div>
+
+    {% if req.is_open %}
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Decision</h2>
+      {% if not req.proof %}<div class="alert alert-warning small py-2">No proof uploaded yet. Approve only if you can see the payment in your account.</div>{% endif %}
+      <form method="post" action="{% url 'panel:topup_process' req.pk %}">{% csrf_token %}
+        <label class="form-label small" for="admin-note">Note (required to reject, shown to the customer)</label>
+        <input type="text" id="admin-note" name="admin_note" class="form-control mb-2" maxlength="255" placeholder="e.g. Received in GPay, or: amount not received">
+        <div class="d-flex gap-2">
+          <button name="action" value="approve" class="btn btn-success flex-grow-1" onclick="return confirm('Add {{ req.amount|money|escapejs }} to {{ req.user.email|escapejs }}\'s wallet?');"><i class="bi bi-check-lg"></i> Approve &amp; add money</button>
+          <button name="action" value="reject" class="btn btn-outline-danger" onclick="return confirm('Reject request #{{ req.pk }}?');">Reject</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if recent %}
+    <div class="card p-3">
+      <h2 class="h6">This customer's other requests</h2>
+      <table class="table table-sm mb-0">
+        {% for t in recent %}<tr><td><a href="{% url 'panel:topup_detail' t.pk %}">#{{ t.pk }}</a></td><td>{{ t.amount|money }}</td>
+          <td><span class="badge text-bg-{{ t.status|status_color }}">{{ t.get_status_display }}</span></td><td class="small text-muted">{{ t.created_at|date:"d M Y" }}</td></tr>{% endfor %}
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

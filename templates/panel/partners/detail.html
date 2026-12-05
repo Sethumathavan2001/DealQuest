@@ -1,0 +1,82 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}{{ partner.display_name }}{% endblock %}
+{% block content %}
+<a href="{% url 'panel:partner_list' %}" class="small"><i class="bi bi-arrow-left"></i> Delivery partners</a>
+<div class="d-flex align-items-center gap-2 my-2 flex-wrap">
+  <h1 class="h4 mb-0">{{ partner.display_name }}</h1>
+  {% if partner.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive: can't log in</span>{% endif %}
+  <span class="badge text-bg-light border">Delivery partner</span>
+</div>
+
+{% if new_password %}
+  <div class="alert alert-success">
+    <div class="fw-semibold mb-1"><i class="bi bi-key"></i> Login details for {{ partner.display_name }} (shown once):</div>
+    <div class="small">Page: <code>{{ login_url }}</code></div>
+    <div class="small">User ID: <code>{{ partner.email }}</code> or <code>{{ partner.full_phone }}</code></div>
+    <div class="small d-flex align-items-center gap-2 flex-wrap">Password: <code class="fs-5 user-select-all" id="new-password">{{ new_password }}</code>
+      <button type="button" class="btn btn-sm btn-outline-success" onclick="navigator.clipboard.writeText(document.getElementById('new-password').textContent); this.innerHTML='<i class=&quot;bi bi-check2&quot;></i> Copied';"><i class="bi bi-clipboard"></i> Copy</button></div>
+    <div class="small text-muted mt-1">Passwords are stored encrypted, so this is the only time it can be shown.</div>
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3">
+      <h2 class="h6"><i class="bi bi-person-gear"></i> Details</h2>
+      <form method="post" novalidate>{% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <button class="btn btn-brand w-100">Save</button>
+      </form>
+      {% if on_the_way and not partner.is_active %}
+        <p class="small text-danger mt-2 mb-0">This partner is inactive but still has {{ on_the_way|length }} order{{ on_the_way|length|pluralize }}
+          out for delivery. Reassign them from the list on the right.</p>
+      {% endif %}
+    </div>
+    <div class="card p-3">
+      <h2 class="h6"><i class="bi bi-key"></i> Password</h2>
+      <p class="small text-muted">Set a new password (typed or generated) and pass it on. It logs them out of other devices.</p>
+      <form method="post" action="{% url 'panel:partner_set_password' partner.pk %}" novalidate
+            onsubmit="return confirm('Change the password for {{ partner.display_name|escapejs }}?');">{% csrf_token %}
+        {% with form=password_form %}{% include "includes/form_fields.html" %}{% endwith %}
+        <button class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-key"></i> Set new password</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card p-3 mb-3">
+      <h2 class="h6"><i class="bi bi-truck"></i> Out for delivery ({{ on_the_way|length }})</h2>
+      <ul class="list-group list-group-flush">
+      {% for o in on_the_way %}
+        <li class="list-group-item px-0">
+          <div class="row g-2 align-items-center">
+            <div class="col-md-6 small"><a href="{% url 'panel:order_detail' o.pk %}" class="fw-semibold">#{{ o.pk }}</a> · {{ o.product.name }}
+              <div class="text-muted">{{ o.user.profile.full_name|default:o.user.email }}, {{ o.user.profile.city }} · since {{ o.shipped_at|date:"d M, H:i" }}</div></div>
+            <div class="col-md-6">{% include "panel/delivery/_actions.html" with order=o %}</div>
+          </div>
+        </li>
+      {% empty %}<li class="list-group-item px-0 small text-muted">Nothing out for delivery.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card p-3">
+      <h2 class="h6"><i class="bi bi-check2-circle"></i> Delivered ({{ delivered_count }})</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Order</th><th>Customer</th><th>Delivered</th><th>Photo</th></tr></thead>
+          <tbody>
+          {% for o in delivered %}
+            <tr>
+              <td class="small"><a href="{% url 'panel:order_detail' o.pk %}">#{{ o.pk }}</a> {{ o.product.name }}</td>
+              <td class="small">{{ o.user.profile.full_name|default:o.user.email }}</td>
+              <td class="small text-nowrap">{{ o.delivered_at|date:"d M Y, H:i" }}</td>
+              <td>{% if o.delivery_photo %}<a href="{% url 'orders:delivery_photo' o.pk %}" target="_blank" rel="noopener"><img src="{% url 'orders:delivery_photo' o.pk %}" alt="Delivery photo for order #{{ o.pk }}" class="rounded border" style="width:44px;height:44px;object-fit:cover"></a>{% else %}<span class="small text-muted">none</span>{% endif %}</td>
+            </tr>
+          {% empty %}<tr><td colspan="4" class="small text-muted">No deliveries yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

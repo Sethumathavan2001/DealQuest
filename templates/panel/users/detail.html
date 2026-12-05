@@ -1,0 +1,149 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}{{ customer.email }}{% endblock %}
+{% block content %}
+<a href="{% url 'panel:user_list' %}" class="small"><i class="bi bi-arrow-left"></i> All users</a>
+<div class="d-flex justify-content-between align-items-center my-2 flex-wrap gap-2">
+  <h1 class="h4 mb-0">{{ customer.profile.full_name|default:customer.email }}
+    {% if customer.is_active %}<span class="badge text-bg-success fs-6">Active</span>{% else %}<span class="badge text-bg-secondary fs-6">Inactive</span>{% endif %}</h1>
+  {% if customer != user %}
+  <form method="post" action="{% url 'panel:user_toggle' customer.pk %}" onsubmit="return confirm('{% if customer.is_active %}Deactivate{% else %}Activate{% endif %} this user?');">{% csrf_token %}
+    <button class="btn btn-sm {% if customer.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}"><i class="bi bi-power"></i> {% if customer.is_active %}Deactivate{% else %}Activate{% endif %} user</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Profile</h2>
+      <dl class="row small mb-0">
+        <dt class="col-4">Email</dt><dd class="col-8">{{ customer.email }}</dd>
+        <dt class="col-4">Phone</dt><dd class="col-8">{{ customer.full_phone }}</dd>
+        <dt class="col-4">Role</dt><dd class="col-8">{{ customer.get_role_display }}</dd>
+        <dt class="col-4">Address</dt><dd class="col-8">{{ customer.profile.address|default:"—"|linebreaksbr }}<br>{{ customer.profile.city }} {{ customer.profile.pincode }}</dd>
+        <dt class="col-4">Joined</dt><dd class="col-8">{{ customer.date_joined|date:"d M Y" }}</dd>
+        <dt class="col-4">Last login</dt><dd class="col-8">{{ customer.last_login|date:"d M Y, H:i"|default:"never" }}</dd>
+      </dl>
+    </div>
+
+    <div class="card p-3 mb-3" id="password">
+      <h2 class="h6"><i class="bi bi-key"></i> Password</h2>
+      {% if new_password %}
+        <div class="alert alert-success small">
+          New password for {{ customer.email }}:
+          <div class="d-flex align-items-center gap-2 my-1">
+            <code class="fs-5 user-select-all" id="new-password">{{ new_password }}</code>
+            <button type="button" class="btn btn-sm btn-outline-success" onclick="navigator.clipboard.writeText(document.getElementById('new-password').textContent); this.innerHTML='<i class=&quot;bi bi-check2&quot;></i> Copied';"><i class="bi bi-clipboard"></i> Copy</button>
+          </div>
+          Give it to the user now. It is shown only this once.
+        </div>
+      {% endif %}
+      <p class="small mb-2">
+        {% if customer.has_usable_password %}
+          <span class="badge text-bg-success">Set</span>
+          Passwords are stored encrypted (one-way), so nobody can read them, not even admins. If the user forgot it, set a new one.
+        {% else %}
+          <span class="badge text-bg-warning">Not set yet</span>
+          This account was created when someone shared a ticket. Set a password for them, or email them a link to choose one.
+        {% endif %}
+      </p>
+      {% if can_manage_password %}
+        <form method="post" action="{% url 'panel:user_set_password' customer.pk %}" novalidate
+              onsubmit="return confirm('Change the password for {{ customer.email|escapejs }}? They will be logged out of other devices.');">{% csrf_token %}
+          {% with form=password_form %}{% include "includes/form_fields.html" %}{% endwith %}
+          <button class="btn btn-sm btn-brand w-100"><i class="bi bi-key"></i> Set new password</button>
+        </form>
+        <form method="post" action="{% url 'panel:user_send_reset' customer.pk %}" class="mt-2">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-secondary w-100"><i class="bi bi-envelope"></i> Email a reset link instead</button>
+        </form>
+      {% else %}
+        <p class="small text-muted mb-0">Only a superuser can change another admin's password.</p>
+      {% endif %}
+    </div>
+
+    <div class="card p-3 mb-3 text-white bg-brand">
+      <div class="small text-white-50">Wallet balance</div>
+      <div class="display-6 fw-semibold">{{ wallet.balance|money }}</div>
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6 text-success"><i class="bi bi-plus-circle"></i> Add money</h2>
+      <form method="post" action="{% url 'panel:wallet_adjust' customer.pk 'credit' %}" novalidate>{% csrf_token %}
+        {% with form=credit_form %}{% include "includes/form_fields.html" %}{% endwith %}
+        <button class="btn btn-success w-100">Add to wallet</button>
+      </form>
+    </div>
+    <div class="card p-3">
+      <h2 class="h6 text-danger"><i class="bi bi-dash-circle"></i> Deduct money</h2>
+      <form method="post" action="{% url 'panel:wallet_adjust' customer.pk 'debit' %}" novalidate
+            onsubmit="return confirm('Deduct this amount from the user\'s wallet?');">{% csrf_token %}
+        {% with form=debit_form %}{% include "includes/form_fields.html" %}{% endwith %}
+        <button class="btn btn-outline-danger w-100">Deduct from wallet</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between"><h2 class="h6">Recent wallet transactions</h2>
+        <a class="small" href="{% url 'panel:transaction_list' %}?q={{ customer.email|urlencode }}">See all</a></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Date</th><th>Type</th><th>Note</th><th>By</th><th class="text-end">Amount</th><th class="text-end">Balance</th></tr></thead>
+        <tbody>
+        {% for tx in transactions %}
+          <tr><td class="small text-nowrap">{{ tx.created_at|date:"d M, H:i" }}</td>
+            <td><span class="badge text-bg-{{ tx.type|status_color }}">{{ tx.get_type_display }}</span></td>
+            <td class="small">{{ tx.note }} <span class="text-muted">{{ tx.reference }}</span></td>
+            <td class="small text-muted">{{ tx.created_by.email|default:"system" }}</td>
+            <td class="text-end text-nowrap {% if tx.is_credit %}amount-credit{% else %}amount-debit{% endif %}">{% if tx.is_credit %}+{% endif %}{{ tx.amount|money }}</td>
+            <td class="text-end">{{ tx.balance_after|money }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">No transactions.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Orders</h2>
+      <table class="table table-sm mb-0">
+        {% for o in orders %}
+          <tr><td>#{{ o.pk }}</td><td>{{ o.product.name }}</td><td class="small">{{ o.get_source_display }}</td><td class="text-end">{{ o.price_paid|money }}</td>
+            <td><span class="badge text-bg-{{ o.status|status_color }}">{{ o.get_status_display }}</span></td><td class="small">{{ o.created_at|date:"d M Y" }}</td></tr>
+        {% empty %}<tr><td class="text-muted">No orders.</td></tr>{% endfor %}
+      </table>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><div class="card p-3 h-100">
+        <h2 class="h6"><i class="bi bi-ticket-perforated"></i> Tickets to share (owned)</h2>
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          {% for c in owned %}
+            <tr><td><a class="ticket-code small" href="{% url 'panel:coupon_detail' c.code %}">{{ c.code }}</a></td>
+              <td class="small">{{ c.recipient.email|default:"—" }}</td>
+              <td class="text-nowrap"><span class="badge text-bg-{{ c.status|status_color }}">{{ c.get_status_display }}</span></td></tr>
+          {% empty %}<tr><td class="text-muted small">None.</td></tr>{% endfor %}
+        </table></div>
+      </div></div>
+      <div class="col-md-6"><div class="card p-3 h-100">
+        <h2 class="h6"><i class="bi bi-cart3"></i> Tickets received</h2>
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          {% for c in received %}
+            <tr><td><a class="ticket-code small" href="{% url 'panel:coupon_detail' c.code %}">{{ c.code }}</a></td>
+              <td class="small">from {{ c.owner.email }}</td>
+              <td class="text-nowrap"><span class="badge text-bg-{{ c.status|status_color }}">{{ c.get_status_display }}</span></td></tr>
+          {% empty %}<tr><td class="text-muted small">None.</td></tr>{% endfor %}
+        </table></div>
+      </div></div>
+    </div>
+
+    <div class="card p-3">
+      <h2 class="h6">Withdrawal requests</h2>
+      <table class="table table-sm mb-0">
+        {% for w in withdrawals %}
+          <tr><td>#{{ w.pk }}</td><td>{{ w.amount|money }}</td><td><span class="badge text-bg-{{ w.status|status_color }}">{{ w.get_status_display }}</span></td><td class="small">{{ w.created_at|date:"d M Y" }}</td></tr>
+        {% empty %}<tr><td class="text-muted">None.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

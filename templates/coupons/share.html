@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load dq %}
+{% block title %}Share tickets · Order #{{ order.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'coupons:mine' %}" class="small"><i class="bi bi-arrow-left"></i> My tickets</a>
+<div class="card p-3 my-3">
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div style="width:110px">{% include "includes/product_image.html" with product=order.product img_class="rounded" %}</div>
+    <div class="flex-grow-1">
+      <h1 class="h4 mb-1">Share your {{ slots|length }} tickets</h1>
+      <div class="text-muted small">From order #{{ order.pk }}: {{ order.product.name }} ({{ order.price_paid|money0 }})</div>
+      <div class="small mt-1">Each ticket lets one person buy any <strong>{{ order.product.ticket_count }}-ticket product</strong> for <strong>{{ order.price_paid|money0 }}</strong>. Enter each person's details below.</div>
+    </div>
+    {% if n_available %}<span class="badge text-bg-primary fs-6">{{ n_available }} left to share</span>{% else %}<span class="badge text-bg-success fs-6">All shared</span>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+{% for slot in slots %}
+  {% with c=slot.coupon form=slot.form %}
+  <div class="col-lg-6" id="t-{{ c.code }}">
+    <div class="ticket h-100 d-flex">
+      <div class="ticket-stub p-3 d-flex flex-column justify-content-center text-center" style="min-width:92px">
+        <div class="small opacity-75">Ticket</div>
+        <div class="fs-2 fw-bold lh-1">{{ forloop.counter }}</div>
+        <div class="small opacity-75">of {{ slots|length }}</div>
+      </div>
+      <div class="ticket-body p-3 flex-grow-1">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="ticket-code fw-semibold">{{ c.code }}</span>
+          <span class="badge text-bg-{{ c.status|status_color }}">{{ c.get_status_display }}</span>
+        </div>
+
+        {% if c.status == "AVAILABLE" %}
+          <form method="post" action="{% url 'coupons:send' c.code %}" class="slot-form" novalidate>{% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger py-1 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div class="mb-2">
+              {% for radio in form.mode %}
+                <div class="form-check form-check-inline">
+                  {{ radio.tag }}<label class="form-check-label small" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                </div>
+              {% endfor %}
+            </div>
+            <div class="mode-pane" data-mode="existing">{% include "includes/field.html" with field=form.identifier %}</div>
+            <div class="mode-pane" data-mode="new">
+              <div class="row g-2">
+                <div class="col-sm-6">{% include "includes/field.html" with field=form.full_name %}</div>
+                <div class="col-sm-6">{% include "includes/field.html" with field=form.email %}</div>
+                <div class="col-12">{% include "includes/field.html" with field=form.phone %}</div>
+                <div class="col-12">{% include "includes/field.html" with field=form.password %}</div>
+              </div>
+              <div class="form-text mt-n2 mb-2">We'll create their account and email them the ticket.</div>
+            </div>
+            <div class="mode-pane small text-muted mb-2" data-mode="self">The ticket goes to your own Cart, so you can buy another {{ c.ticket_count }}-ticket product with it.</div>
+            <button class="btn btn-brand btn-sm"><i class="bi bi-send"></i> Send ticket</button>
+          </form>
+        {% elif c.status == "SENT" %}
+          <div class="mb-2"><i class="bi bi-person-check text-warning"></i>
+            Sent to <strong>{% if c.recipient == user %}yourself{% else %}{{ c.recipient.profile.full_name|default:c.recipient.email }}{% endif %}</strong>
+            <span class="small text-muted">({{ c.recipient.email }}) · {{ c.sent_at|date:"d M, H:i" }}</span></div>
+          <div class="small text-muted mb-2">Waiting for them to use it.</div>
+          <form method="post" action="{% url 'coupons:revoke' c.code %}" onsubmit="return confirm('Take back ticket {{ c.code }}? You can then send it to someone else.');">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Take back</button>
+          </form>
+        {% elif c.status == "REDEEMED" %}
+          {% with o=c.redemptions.all.0 %}
+          <div><i class="bi bi-check-circle-fill text-success"></i>
+            Used by <strong>{% if c.recipient == user %}you{% else %}{{ c.recipient.profile.full_name|default:c.recipient.email }}{% endif %}</strong>
+            {% if o %}to buy {{ o.product.name }}{% endif %} on {{ c.redeemed_at|date:"d M Y" }}.</div>
+          {% endwith %}
+        {% else %}
+          <div class="text-muted small"><i class="bi bi-x-circle"></i> This ticket was cancelled.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endwith %}
+{% endfor %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  // Show only the fields for the selected option (existing user / new user / myself) in each ticket form.
+  document.querySelectorAll(".slot-form").forEach(function (form) {
+    function update() {
+      const checked = form.querySelector("input[type=radio]:checked");
+      const mode = checked ? checked.value : "existing";
+      form.querySelectorAll(".mode-pane").forEach(function (pane) { pane.hidden = pane.dataset.mode !== mode; });
+    }
+    form.addEventListener("change", update);
+    update();
+  });
+</script>
+{% endblock %}

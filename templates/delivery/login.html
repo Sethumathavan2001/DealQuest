@@ -1,0 +1,32 @@
+{% extends "delivery/base.html" %}
+{% block title %}Delivery partner login{% endblock %}
+{% block content %}
+<div class="card delivery-login mt-md-2">
+  <div class="row g-0">
+    <div class="col-md-6 hero p-4 p-lg-5 d-flex flex-column justify-content-center">
+      <span class="badge bg-gradient-brand align-self-start mb-3"><i class="bi bi-truck"></i> Delivery partners</span>
+      <h1 class="fw-bold mb-2 h2">Deliver Dealquest orders.</h1>
+      <p class="text-white-50 mb-md-4 mb-0">Your orders, the customer's address and the proof of delivery, all in one place.</p>
+      <div class="d-none d-md-grid gap-2 small">
+        <div class="d-flex align-items-center gap-3 bg-white bg-opacity-10 rounded-3 p-2 px-3"><i class="bi bi-box-seam fs-4"></i> See the orders the admin gives you</div>
+        <div class="d-flex align-items-center gap-3 bg-white bg-opacity-10 rounded-3 p-2 px-3"><i class="bi bi-geo-alt fs-4"></i> Call the customer, open the address in Maps</div>
+        <div class="d-flex align-items-center gap-3 bg-white bg-opacity-10 rounded-3 p-2 px-3"><i class="bi bi-camera fs-4"></i> Hand it over and upload a photo as proof</div>
+      </div>
+    </div>
+    <div class="col-md-6 p-4 p-lg-5 bg-white">
+      <h2 class="h4 mb-1">Log in</h2>
+      <p class="small text-muted mb-4">Use the email or phone number and password the admin gave you.</p>
+      <form method="post" novalidate>{% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger small py-2"><i class="bi bi-exclamation-circle"></i> {{ form.non_field_errors|join:" " }}</div>{% endif %}
+        {% include "includes/field.html" with field=form.username %}
+        {% include "includes/field.html" with field=form.password %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn btn-brand btn-lg w-100 mt-1"><i class="bi bi-box-arrow-in-right"></i> Log in</button>
+      </form>
+      <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle"></i> Forgot your password? Ask the Dealquest admin to set a new one.</p>
+      <hr class="my-4">
+      <p class="small mb-0 text-center">Shopping on Dealquest? <a href="{% url 'accounts:login' %}" class="text-brand fw-semibold">Customer login</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

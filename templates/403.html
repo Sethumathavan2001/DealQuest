@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div class="display-1 fw-bold text-brand">403</div>
+  <h1 class="h4">You don't have access to this page</h1>
+  <p class="text-muted">{% if exception %}{{ exception }}{% else %}This area is for Dealquest admins only.{% endif %}</p>
+  <a href="/" class="btn btn-brand">Back to home</a>
+</div>
+{% endblock %}

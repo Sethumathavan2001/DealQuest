@@ -1,0 +1,14 @@
+{% extends "panel/base.html" %}
+{% block panel_title %}Edit {{ method.label }}{% endblock %}
+{% block content %}
+<a href="{% url 'panel:payment_method_list' %}" class="small"><i class="bi bi-arrow-left"></i> Payment details</a>
+<h1 class="h4 my-2">Edit {{ method.label }}</h1>
+<div class="row"><div class="col-lg-6">
+  <div class="card p-3">
+    <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button class="btn btn-brand w-100">Save</button>
+    </form>
+  </div>
+</div></div>
+{% endblock %}

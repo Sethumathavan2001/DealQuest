@@ -1,0 +1,118 @@
+{% extends "delivery/base.html" %}
+{% load dq %}
+{% block title %}Order #{{ order.pk }}{% endblock %}
+{% block content %}
+<a href="{% if order.status == 'SHIPPED' %}{% url 'delivery:home' %}{% else %}{% url 'delivery:delivered' %}{% endif %}" class="small"><i class="bi bi-arrow-left"></i> {% if order.status == 'SHIPPED' %}To deliver{% else %}Delivered{% endif %}</a>
+<div class="d-flex justify-content-between align-items-center my-2 gap-2">
+  <h1 class="h4 mb-0">Order #{{ order.pk }}</h1>
+  <span class="badge rounded-pill fs-6 text-bg-{% if order.status == 'SHIPPED' %}info{% else %}{{ order.status|status_color }}{% endif %}">{% if order.status == "SHIPPED" %}Out for delivery{% else %}{{ order.get_status_display }}{% endif %}</span>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="ticket d-flex mb-3">
+      <div class="ticket-stub slip-stub p-2 d-flex flex-column justify-content-center align-items-center text-center">
+        <i class="bi bi-box-seam fs-3"></i>
+        <div class="small opacity-75 mt-1">1 item</div>
+      </div>
+      <div class="ticket-body p-3 flex-grow-1 d-flex gap-3 align-items-center">
+        <div style="width:64px" class="flex-shrink-0">{% include "includes/product_image.html" with product=order.product img_class="rounded" %}</div>
+        <div style="min-width:0"><div class="fw-semibold">{{ order.product.name }}</div><div class="small text-muted">{{ order.product.category.name }}</div>
+          <div class="small text-muted">Given to you {{ order.shipped_at|date:"d M, H:i" }}</div></div>
+      </div>
+    </div>
+
+    <div class="card p-3">
+      <div class="section-label mb-2">Deliver to</div>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="icon-bubble icon-bubble-soft" style="width:40px;height:40px;font-size:1.1rem"><i class="bi bi-person"></i></span>
+        <div><div class="fw-semibold">{{ order.user.profile.full_name|default:order.user.email }}</div>
+          <div class="small text-muted">{{ order.user.full_phone }}</div></div>
+      </div>
+      <div class="address-box small mb-3 d-flex gap-2"><i class="bi bi-geo-alt-fill"></i><div>{{ order.shipping_address|linebreaksbr }}</div></div>
+      <div class="row g-2">
+        <div class="col-6"><a class="btn btn-outline-brand w-100" href="{{ order.user.tel_link }}"><i class="bi bi-telephone"></i> Call</a></div>
+        <div class="col-6"><a class="btn btn-outline-secondary w-100" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query={{ order.address_for_maps|urlencode }}"><i class="bi bi-map"></i> Open in Maps</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+  {% if order.status == "SHIPPED" %}
+    <div class="card p-3">
+      <div class="section-label mb-3">Proof of delivery</div>
+      <div class="delivery-steps mb-3" id="delivery-steps">
+        <div class="step current"><div class="dot">1</div>Hand it over</div>
+        <div class="step" data-step="photo"><div class="dot">2</div>Take a photo</div>
+        <div class="step"><div class="dot">3</div>Mark delivered</div>
+      </div>
+      <form method="post" enctype="multipart/form-data" novalidate id="deliver-form">{% csrf_token %}
+        <label class="photo-drop mb-1 {% if form.photo.errors %}is-invalid{% endif %}" for="{{ form.photo.id_for_label }}" id="photo-drop">
+          <span class="photo-drop-empty d-block">
+            <span class="icon-bubble mb-2"><i class="bi bi-camera"></i></span>
+            <span class="d-block fw-semibold">Take delivery photo</span>
+            <span class="d-block small text-muted">{{ form.photo.help_text }}</span>
+          </span>
+          <img id="photo-preview" class="img-fluid rounded d-none" alt="Selected delivery photo">
+          {{ form.photo }}
+        </label>
+        <div class="d-flex justify-content-between gap-2 small mb-3">
+          {% if form.photo.errors %}<span class="text-danger" id="photo-error"><i class="bi bi-exclamation-circle"></i> {{ form.photo.errors|join:" " }}</span>
+          {% else %}<span class="text-muted">JPG, PNG or WEBP · required</span>{% endif %}
+          <button type="button" class="btn btn-link btn-sm p-0 text-brand text-nowrap d-none" id="photo-retake"><i class="bi bi-arrow-repeat"></i> Retake</button>
+        </div>
+        {% include "includes/field.html" with field=form.note %}
+        <button class="btn btn-brand btn-lg w-100" id="deliver-btn"><i class="bi bi-check2-circle"></i> Mark as delivered</button>
+        <p class="small text-muted text-center mt-2 mb-0">The customer sees this photo on their order page.</p>
+      </form>
+    </div>
+  {% elif order.status == "DELIVERED" %}
+    <div class="card p-3 text-center">
+      <div><span class="icon-bubble mb-2"><i class="bi bi-check-lg"></i></span></div>
+      <h2 class="h5 mb-0">Delivered</h2>
+      <div class="small text-muted mb-3">{{ order.delivered_at|date:"d M Y, H:i" }}</div>
+      {% if order.delivery_photo %}<img src="{% url 'orders:delivery_photo' order.pk %}" class="img-fluid rounded border delivery-photo mx-auto" alt="Delivery photo for order #{{ order.pk }}">{% endif %}
+      {% if order.delivery_note %}<p class="small mt-2 mb-0"><i class="bi bi-chat-quote text-brand"></i> “{{ order.delivery_note }}”</p>{% endif %}
+    </div>
+  {% else %}
+    <div class="card p-4 text-center">
+      <div><span class="icon-bubble icon-bubble-soft mb-2"><i class="bi bi-x-lg"></i></span></div>
+      <p class="mb-0">This order was {{ order.get_status_display|lower }}. You don't need to deliver it.</p>
+    </div>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  // Preview the photo the partner took or picked, mark step 2 done, and stop double submits on slow networks.
+  (function () {
+    const input = document.querySelector("#photo-drop input[type=file]");
+    const drop = document.getElementById("photo-drop");
+    const preview = document.getElementById("photo-preview");
+    const retake = document.getElementById("photo-retake");
+    const step = document.querySelector('#delivery-steps [data-step="photo"]');
+    const steps = document.querySelectorAll("#delivery-steps .step");
+    if (!input) return;
+    input.addEventListener("change", function () {
+      const file = input.files && input.files[0];
+      drop.classList.toggle("has-photo", !!file);
+      drop.classList.remove("is-invalid");
+      const err = document.getElementById("photo-error");
+      if (err && file) err.classList.add("d-none");
+      preview.classList.toggle("d-none", !file);
+      retake.classList.toggle("d-none", !file);
+      steps[0].classList.toggle("done", !!file);
+      step.classList.toggle("done", !!file);
+      steps[2].classList.toggle("current", !!file);
+      if (file) preview.src = URL.createObjectURL(file);
+    });
+    retake.addEventListener("click", function () { input.click(); });
+    document.getElementById("deliver-form").addEventListener("submit", function () {
+      const btn = document.getElementById("deliver-btn");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Uploading…';
+    });
+  })();
+</script>
+{% endblock %}

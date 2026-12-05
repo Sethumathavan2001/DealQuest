@@ -1,0 +1,74 @@
+{% extends "panel/base.html" %}
+{% load dq %}
+{% block panel_title %}{% if is_new %}Add product{% else %}Edit product{% endif %}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">{% if is_new %}Add product{% else %}Edit “{{ product.name }}”{% endif %}</h1>
+  <div class="d-flex gap-2">
+    {% if product %}<a class="btn btn-outline-secondary" href="{{ product.get_absolute_url }}" target="_blank"><i class="bi bi-eye"></i> View</a>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'panel:product_list' %}"><i class="bi bi-arrow-left"></i> Back</a>
+  </div>
+</div>
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+  {% endif %}
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card p-4">
+        <h2 class="h6 text-muted text-uppercase mb-3">Product details</h2>
+        {% for field in form.detail_fields %}
+          {% if field.name == "image" and product.image %}
+            <div class="mb-2"><img src="{{ product.image.url }}" class="rounded" style="max-height:140px" alt=""></div>
+          {% endif %}
+          {% include "includes/field.html" %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-4">
+        <h2 class="h6 text-muted text-uppercase mb-1"><i class="bi bi-ticket-perforated"></i> Ticket offer</h2>
+        <p class="small text-muted">Each product has one ticket offer. Buyers pay the <strong>ticket price</strong> and receive <strong>ticket count</strong> coupons to share. A coupon can buy any product with the same ticket count and ticket price.</p>
+        {% for field in form.ticket_fields %}{% include "includes/field.html" %}{% endfor %}
+        <div class="ticket d-flex mt-2" id="preview">
+          <div class="ticket-stub p-3 text-center" style="min-width:84px">
+            <div class="fs-2 fw-bold lh-1" data-p="count">–</div><div class="small">tickets</div>
+          </div>
+          <div class="p-3">
+            <div class="small text-muted">Preview</div>
+            <div><span class="fs-4 fw-bold" data-p="ticket">–</span> <s class="text-muted" data-p="price"></s></div>
+            <div class="small text-success" data-p="save"></div>
+          </div>
+        </div>
+        {% if open_tickets %}
+          <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-info-circle"></i> {{ open_tickets }} unused ticket{{ open_tickets|pluralize }} currently match this product's ticket count and price. If you change either, those tickets will no longer list this product.</div>
+        {% endif %}
+      </div>
+      <div class="d-grid mt-3">
+        <button class="btn btn-brand btn-lg" type="submit"><i class="bi bi-check-lg"></i> {% if is_new %}Create product{% else %}Save changes{% endif %}</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    const fmt = (n) => "{{ CURRENCY_SYMBOL|escapejs }}" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    const $ = (id) => document.getElementById(id);
+    const out = (k) => document.querySelector('#preview [data-p="' + k + '"]');
+    function update() {
+      const price = parseFloat($("id_price").value), ticket = parseFloat($("id_ticket_price").value);
+      out("count").textContent = $("id_ticket_count").value || "–";
+      out("ticket").textContent = isNaN(ticket) ? "–" : fmt(ticket);
+      out("price").textContent = isNaN(price) ? "" : fmt(price);
+      out("save").textContent = (isNaN(price) || isNaN(ticket) || ticket > price) ? "" :
+        "Saves " + fmt(price - ticket) + " (" + Math.round((price - ticket) * 100 / price) + "% off)";
+    }
+    document.addEventListener("input", update);
+    document.addEventListener("change", update);
+    update();
+  })();
+</script>
+{% endblock %}

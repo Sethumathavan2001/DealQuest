@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.env
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+.venv/
+venv/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+db.backup-*.sqlite3
+media-backup-*/
+private_media/
